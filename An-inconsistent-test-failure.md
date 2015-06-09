@@ -132,11 +132,6 @@ class User < BaseModel
   end
 ```
 
-### Clue
-It means `OrganizationStatusSpec` effects the Resque task queue `user_serialization_caches` which `CacheRefreshWorker` uses to determine whether to call `Resque.enqueue` or not. But how? Rspec setup&clean environment for each test. How would one test effects the other?
-
-It must be something global.
-
 ### Conclusion
 The root cause is the `jobs` method in `BaseWorker` module:
 ```ruby
@@ -151,5 +146,7 @@ The `@jobs` class instance variable is set to real UserSerializationCacheWorker 
 - use of method caching
 
 ### FAQ
-why isn't the failure consistent?
-A: because Rspec run tests in random order. When `CacheRefreshWorkerSpec`  is run before `OrganizationStatusSpec`, the test passes.
+- Why isn't the failure consistent?
+  A: because Rspec run tests in random order. When `CacheRefreshWorkerSpec`  is run before `OrganizationStatusSpec`, the test passes.
+- How would one test effects the other?
+  A: Even though Rspec setup&clean test environment for each test. It doesn't reset the global environment. Global variables like the `UserSerializationCacheWorker`'s state is consistent throughout the test session.
