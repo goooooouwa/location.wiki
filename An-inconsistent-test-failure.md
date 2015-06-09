@@ -142,8 +142,8 @@ Steps:
 3. if `OrganizationStatusSpec` is run before `CacheRefreshWorkerSpec`, the failure will occur
 
 ### Lessons
-- use of class instance variable
-- use of method caching
+- The use of class instance variable can cause confusion. People might think it's instance variable.
+- Method caching should be used carefully. Use it when the result is fixed ever since the first call, otherwise it might not be a good choice.
 
 ### FAQ
 - Why isn't the failure consistent?
