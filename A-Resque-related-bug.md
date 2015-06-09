@@ -1,14 +1,21 @@
 Recently I encountered an issue when running our product's rspec tests. The issue is: occasionally one test would fail when running full rspec tests.
 
-The failed test is `cache_refresh_worker_spec.rb`, the relevant code is:
+### Failure message
 ```ruby
+RSpec::Mocks::MockExpectationError: Resque Client connected to redis://localhost:6379/0 received :enqueue with unexpected arguments
+  expected: (UserSerializationCacheWorker, 1054)
+       got: (EventSerializationCacheWorker, 1054)
+./spec/workers/cache_refresh_worker_spec.rb:14:in `block (4 levels) in <top (required)>'
+```
+
+## Highlights of code
+```ruby
+### file: cache_refresh_worker_spec.rb
 let(:object) { double id: 42 }
 before do
-  allow(CacheRefreshWorker).to receive(:event_ids).and_return([object.id])
-  allow(User).to receive(:all) { [object] }
-  allow(Resque).to receive :enqueue
+  # ...
   allow(Resque).to receive(:peek).and_return []
-  allow(Resque).to receive(:size).and_return 0
+  # ...
 end
 
 [EventSerializationCacheWorker, UserSerializationCacheWorker].each do |worker|
@@ -19,20 +26,56 @@ end
     end
   end
 end
+
+### file: cache_refresh_worker.rb
+class CacheRefreshWorker
+  include BaseWorker
+  # ...
+
+  class << self
+    def perform
+      enqueue_workers_with_ids EventSerializationCacheWorker, event_ids
+      enqueue_workers_with_ids UserSerializationCacheWorker, User.all.map(&:id)
+    end
+
+
+### file: base_worker.rb
+module BaseWorker
+  # ...
+
+  module ClassMethods
+    def enqueue *args
+      Resque.enqueue(self, *args) unless already_enqueued? *args
+      # ...
+    end
+
+    def already_enqueued? *args
+      jobs.any? { |job| job_args(job) == args }
+    end
+
+    private
+
+    # ...
+
+    def jobs
+      @jobs ||= Resque.peek @queue, 0, queue_size
+    end
 ```
 
-
-### Reproduce the bug
-After playing around, I found a way to 100% reproduce the bug
+### Bug reproduction
 Steps:
 1. set object id in `CacheRefreshWorkerSpec` equal to user_id in `OrganizationStatusSpec`
 2. run full test
 3. if OrganizationStatusSpec is run before CacheRefreshWorkerSpec, the bug will occur
 
 ### Observations
-It means `OrganizationStatusSpec` effects the Resque task queue `user_serialization_caches` which `CacheRefreshWorker` uses to determine whether to call `Resque.enqueue` or not. But how?
+- Basically the failure message says we didn't see `Resque`'s `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`, not even once, what we only see is `Resque`'s `enqueue` method get called with parameter `(EventSerializationCacheWorker, 42)`. So why didn't `Resque`'s `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`?
+- It means `OrganizationStatusSpec` effects the Resque task queue `user_serialization_caches` which `CacheRefreshWorker` uses to determine whether to call `Resque.enqueue` or not. But how? Rspec setup&clean environment for each test. How would one test effects the other?
 
-Conclusion
+### Breaking point
+I noticed 
+
+### Conclusion
 The root cause is the `jobs` method in `BaseWorker` module.
 ```ruby
 def jobs
