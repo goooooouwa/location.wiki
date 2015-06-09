@@ -11,7 +11,7 @@ RSpec::Mocks::MockExpectationError: Resque Client connected to redis://localhost
 
 ### Highlights of relevant code
 ```ruby
-### file: cache_refresh_worker_spec.rb
+# file: cache_refresh_worker_spec.rb
 describe CacheRefreshWorker do
   let(:object) { double id: 42 }
   before do
@@ -29,7 +29,7 @@ describe CacheRefreshWorker do
     end
   end
 
-### file: cache_refresh_worker.rb
+# file: cache_refresh_worker.rb
 class CacheRefreshWorker
   include BaseWorker
   # ...
@@ -41,7 +41,7 @@ class CacheRefreshWorker
     end
 
 
-### file: base_worker.rb
+# file: base_worker.rb
 module BaseWorker
   # ...
 
@@ -64,25 +64,30 @@ module BaseWorker
     end
 ```
 
-### Issue reproduction
+### Failure reproduction
 Steps:
 
 1. set object id in `CacheRefreshWorkerSpec` equal to user_id in `OrganizationStatusSpec`
 2. run full test
-3. if `OrganizationStatusSpec` is run before `CacheRefreshWorkerSpec`, the issue will occur
+3. if `OrganizationStatusSpec` is run before `CacheRefreshWorkerSpec`, the failure will occur
 
 ### Observations
-Basically the failure message says we didn't see `Resque`'s `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`, not even once, what we only see is `Resque`'s `enqueue` method get called with parameter `(EventSerializationCacheWorker, 42)`. So why didn't `Resque`'s `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`?
-I guess it might because `already_enqueued? *args` returns `true` in `UserSerializationCacheWorker`.
+Basically the failure message says we didn't see `Resque`'s `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`, not even once. What we only see is `Resque`'s `enqueue` method get called with parameter `(EventSerializationCacheWorker, 42)`.
+
+So why didn't `Resque`'s `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`?
+
+It might because `already_enqueued? *args` returns `true` in `UserSerializationCacheWorker`.
 
 ### Key breaking point
-After watching the `already_enqueued? *args` while running full tests several times, it did surprisingly return `true` once in a while. But how? We have already `allow(Resque).to receive(:peek).and_return []`, so `jobs` should always return `[]` and `already_enqueued? *args` should always be `false`.
+After watching the `already_enqueued? *args` while running full tests many times, it did surprisingly return `true` once in a while. But how? We have already `allow(Resque).to receive(:peek).and_return []`, so `jobs` should always return `[]` and `already_enqueued? *args` should always be `false`.
+
 Then I noticed the weird spot. Inside `jobs` method, the `@jobs` [class instance variable](http://thoughts.codegram.com/understanding-class-instance-variables-in-ruby/) is an array of Resque tasks but `Resque.peek @queue, 0, queue_size` returns `[]`. `@jobs` is set somewhere else. Where else in tests does touch `UserSerializationCacheWorker`?
+
 After debugging, I found that tests in `organization_status_spec.rb` hit the `UserSerializationCacheWorker`'s `enqueue` method.
 
 ### Hightlights of relevant code
 ```ruby
-### file: organization_status_spec.rb
+# file: organization_status_spec.rb
 describe OrganizationStatus do
   # ...
   let(:user_id) { 1 }
@@ -94,7 +99,7 @@ describe "#update" do
       organization_status_object.update({organization_status_type_id: 2})
     end
 
-### file: organization_status.rb
+# file: organization_status.rb
 class OrganizationStatus < BaseModel
   # ...
   def update params={}
@@ -102,7 +107,7 @@ class OrganizationStatus < BaseModel
     save
   end
 
-### file: base_model.rb
+# file: base_model.rb
 class BaseModel
   # ...
   def save
@@ -110,7 +115,7 @@ class BaseModel
     # ...
   end
 
-### file: organization_status.rb
+# file: organization_status.rb
 class OrganizationStatus < BaseModel
   # ...
   def save!
@@ -119,7 +124,7 @@ class OrganizationStatus < BaseModel
     # ...
   end
 
-### file: user.rb
+# file: user.rb
 class User < BaseModel
   # ...
   def cache_serialization
@@ -130,6 +135,8 @@ class User < BaseModel
 ### Clue
 It means `OrganizationStatusSpec` effects the Resque task queue `user_serialization_caches` which `CacheRefreshWorker` uses to determine whether to call `Resque.enqueue` or not. But how? Rspec setup&clean environment for each test. How would one test effects the other?
 
+It must be something global.
+
 ### Conclusion
 The root cause is the `jobs` method in `BaseWorker` module:
 ```ruby
@@ -137,7 +144,7 @@ def jobs
   @jobs ||= Resque.peek @queue, 0, queue_size
 end
 ```
-The `@jobs` class instance variable is set to real UserSerializationCacheWorker task queues by `OrganizationStatusSpec`. This bypasses `Resque.peek @queue, 0, queue_size` next time the `jobs` method is called and always return the real UserSerializationCacheWorker task queues. This causes the test failure.
+The `@jobs` class instance variable is set to real UserSerializationCacheWorker task queues by `OrganizationStatusSpec`. This bypasses the `Resque.peek @queue, 0, queue_size` next time the `jobs` statement and always return the real UserSerializationCacheWorker task queues instead of empty array. And the real queue happens to have tasks with same object id as `CacheRefreshWorkerSpec`. This causes `already_enqueued? *args` returning `true` which in turns causes `Resque.enqueue(self, *args)` in `UserSerializationCacheWorker` not running which causes the test failure.
 
 ### Lessons
 - use of class instance variable
