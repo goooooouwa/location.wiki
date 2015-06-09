@@ -9,13 +9,6 @@ RSpec::Mocks::MockExpectationError: Resque Client connected to redis://localhost
 ./spec/workers/cache_refresh_worker_spec.rb:14:in `block (4 levels) in <top (required)>'
 ```
 
-### Bug reproduction
-Steps:
-
-1. set object id in `CacheRefreshWorkerSpec` equal to user_id in `OrganizationStatusSpec`
-2. run full test
-3. if `OrganizationStatusSpec` is run before `CacheRefreshWorkerSpec`, the bug will occur
-
 ### Highlights of relevant code
 ```ruby
 ### file: cache_refresh_worker_spec.rb
@@ -70,6 +63,13 @@ module BaseWorker
       @jobs ||= Resque.peek @queue, 0, queue_size
     end
 ```
+
+### Issue reproduction
+Steps:
+
+1. set object id in `CacheRefreshWorkerSpec` equal to user_id in `OrganizationStatusSpec`
+2. run full test
+3. if `OrganizationStatusSpec` is run before `CacheRefreshWorkerSpec`, the issue will occur
 
 ### Observations
 Basically the failure message says we didn't see `Resque`'s `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`, not even once, what we only see is `Resque`'s `enqueue` method get called with parameter `(EventSerializationCacheWorker, 42)`. So why didn't `Resque`'s `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`?
