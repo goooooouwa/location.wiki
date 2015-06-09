@@ -1,6 +1,6 @@
 Recently I encountered an issue when running our product's rspec tests. The issue is: occasionally one test would fail when running full rspec tests.
 
-### Failure message
+The failing test is `cache_refresh_worker_spec.rb` and the failure message is
 ```ruby
 RSpec::Mocks::MockExpectationError: Resque Client connected to redis://localhost:6379/0 received :enqueue with unexpected arguments
   expected: (UserSerializationCacheWorker, 1054)
@@ -8,7 +8,7 @@ RSpec::Mocks::MockExpectationError: Resque Client connected to redis://localhost
 ./spec/workers/cache_refresh_worker_spec.rb:14:in `block (4 levels) in <top (required)>'
 ```
 
-## Highlights of code
+Highlights of relevant code
 ```ruby
 ### file: cache_refresh_worker_spec.rb
 let(:object) { double id: 42 }
@@ -62,15 +62,22 @@ module BaseWorker
     end
 ```
 
+Observations
+Basically the failure message says we didn't see `Resque`'s `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`, not even once, what we only see is `Resque`'s `enqueue` method get called with parameter `(EventSerializationCacheWorker, 42)`. So why didn't `Resque`'s `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`?
+I guess it might because `already_enqueued? *args` returns `true` in `UserSerializationCacheWorker`.
+
+Key breaking point
+After watching the `already_enqueued? *args` while running full rspec tests several times, it does surprisingly return `true` once in a while. But how? We have already `allow(Resque).to receive(:peek).and_return []`, so `jobs` should always return `[]` and `already_enqueued? *args` should always be `false`.
+
+
+- It means `OrganizationStatusSpec` effects the Resque task queue `user_serialization_caches` which `CacheRefreshWorker` uses to determine whether to call `Resque.enqueue` or not. But how? Rspec setup&clean environment for each test. How would one test effects the other?
+
 ### Bug reproduction
 Steps:
+
 1. set object id in `CacheRefreshWorkerSpec` equal to user_id in `OrganizationStatusSpec`
 2. run full test
 3. if OrganizationStatusSpec is run before CacheRefreshWorkerSpec, the bug will occur
-
-### Observations
-- Basically the failure message says we didn't see `Resque`'s `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`, not even once, what we only see is `Resque`'s `enqueue` method get called with parameter `(EventSerializationCacheWorker, 42)`. So why didn't `Resque`'s `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`?
-- It means `OrganizationStatusSpec` effects the Resque task queue `user_serialization_caches` which `CacheRefreshWorker` uses to determine whether to call `Resque.enqueue` or not. But how? Rspec setup&clean environment for each test. How would one test effects the other?
 
 ### Breaking point
 I noticed 
