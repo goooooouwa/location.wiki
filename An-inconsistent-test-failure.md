@@ -64,13 +64,6 @@ module BaseWorker
     end
 ```
 
-### Failure reproduction
-Steps:
-
-1. set object id in `CacheRefreshWorkerSpec` equal to user_id in `OrganizationStatusSpec`
-2. run full test
-3. if `OrganizationStatusSpec` is run before `CacheRefreshWorkerSpec`, the failure will occur
-
 ### Observations
 Basically the failure message says we didn't see `Resque`'s `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`, not even once. What we only see is `Resque`'s `enqueue` method get called with parameter `(EventSerializationCacheWorker, 42)`.
 
@@ -140,6 +133,13 @@ def jobs
 end
 ```
 The `@jobs` class instance variable is set to real UserSerializationCacheWorker task queues by `OrganizationStatusSpec`. This bypasses the `Resque.peek @queue, 0, queue_size` next time the `jobs` statement and always return the real UserSerializationCacheWorker task queues instead of empty array. And the real queue happens to have tasks with same object id as `CacheRefreshWorkerSpec`. This causes `already_enqueued? *args` returning `true` which in turns causes `Resque.enqueue(self, *args)` in `UserSerializationCacheWorker` not running which causes the test failure.
+
+### Failure reproduction
+Steps:
+
+1. set object id in `CacheRefreshWorkerSpec` equal to user_id in `OrganizationStatusSpec`
+2. run full test
+3. if `OrganizationStatusSpec` is run before `CacheRefreshWorkerSpec`, the failure will occur
 
 ### Lessons
 - use of class instance variable
