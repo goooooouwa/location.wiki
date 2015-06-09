@@ -1,4 +1,4 @@
-Recently I encountered an issue when running our product's rspec tests. The issue is: occasionally one test would fail when running full rspec tests.
+Recently I encountered an inconsistent test failure when running full rspec tests.
 
 ### Failure message
 The failing test is `cache_refresh_worker_spec.rb` and the failure message is
