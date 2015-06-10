@@ -1,4 +1,4 @@
-Recently I encountered an bug that causes inconsistent test failure when running full rspec tests.
+Recently I encountered an bug that causes inconsistent test failure when running full rspec tests( which should passes with no failure).
 
 ### Failure message
 The failing test is `adds the job to the queue` in `cache_refresh_worker_spec.rb` and the failure message is
