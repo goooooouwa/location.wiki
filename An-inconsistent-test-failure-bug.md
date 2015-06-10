@@ -65,7 +65,7 @@ module BaseWorker
 ```
 
 ### Starting point
-Basically the failure message says we didn't see `Resque`'s `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`, not even once. What we only saw is `Resque`'s `enqueue` method got called with parameter `(EventSerializationCacheWorker, 42)`.
+Basically the failure message says we didn't see `Resque`'s `enqueue` method got called with parameter `(UserSerializationCacheWorker, 42)`, not even once. What we only saw is `Resque`'s `enqueue` method got called with parameter `(EventSerializationCacheWorker, 42)`.
 
 So why didn't `Resque`'s `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`? My guess is it might because `already_enqueued? *args` returns `true` in `UserSerializationCacheWorker`. Let's dig in.
 
