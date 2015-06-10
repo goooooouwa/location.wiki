@@ -153,7 +153,7 @@ Steps:
 - Method caching should be used carefully. Use it when the result is ever fixed since the first call, otherwise it might be harmful.
 
 ### FAQ
-- Why isn't the failure consistent?
+- Why isn't the failure consistent?  
   A: because Rspec run tests in random order. When `CacheRefreshWorkerSpec`  is run before `OrganizationStatusSpec`, the test passes.
-- How would one test effects the other?
+- How would one test effects the other?  
   A: Even though Rspec setup&clean test environment for each test. It doesn't reset the global environment. Global variables like the `UserSerializationCacheWorker`'s state is consistent throughout the test session.
