@@ -1,7 +1,7 @@
-Recently I encountered an inconsistent test failure when running full rspec tests.
+Recently I encountered an bug that causes inconsistent test failure when running full rspec tests.
 
 ### Failure message
-The failing test is `cache_refresh_worker_spec.rb` and the failure message is
+The failing test is `adds the job to the queue` in `cache_refresh_worker_spec.rb` and the failure message is
 ```ruby
 RSpec::Mocks::MockExpectationError: Resque Client connected to redis://localhost:6379/0 received :enqueue with unexpected arguments
   expected: (UserSerializationCacheWorker, 1054)
