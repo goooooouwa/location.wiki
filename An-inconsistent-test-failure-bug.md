@@ -4,8 +4,8 @@ Recently I encountered an bug that causes an inconsistent test failure when runn
 The failing test is `adds the job to the queue` in `cache_refresh_worker_spec.rb` and the failure message is
 ```ruby
 RSpec::Mocks::MockExpectationError: Resque Client connected to redis://localhost:6379/0 received :enqueue with unexpected arguments
-  expected: (UserSerializationCacheWorker, 1054)
-       got: (EventSerializationCacheWorker, 1054)
+  expected: (UserSerializationCacheWorker, 42)
+       got: (EventSerializationCacheWorker, 42)
 ./spec/workers/cache_refresh_worker_spec.rb:14:in `block (4 levels) in <top (required)>'
 ```
 
