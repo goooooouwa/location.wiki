@@ -150,7 +150,7 @@ Steps:
 
 ### Lessons
 - The use of class instance variable can cause confusion. People might think it's instance variable.
-- Method caching should be used carefully. Use it when the result is fixed ever since the first call, otherwise it might not be a good choice.
+- Method caching should be used carefully. Use it when the result is ever fixed since the first call, otherwise it might be harmful.
 
 ### FAQ
 - Why isn't the failure consistent?
