@@ -83,7 +83,7 @@ After watching the `already_enqueued? *args` while running full tests many times
 
 Then I noticed the weird spot. Inside `jobs` method, the `@jobs` [class instance variable](http://thoughts.codegram.com/understanding-class-instance-variables-in-ruby/) is an array of Resque tasks but `Resque.peek @queue, 0, queue_size` returns `[]`. `@jobs` is set somewhere else. Where else in tests does touch `UserSerializationCacheWorker`?
 
-After debugging, I found that tests in `organization_status_spec.rb` hit the `UserSerializationCacheWorker`'s `enqueue` method.
+After setting some breakpoints, I found that tests in `organization_status_spec.rb` hit the `UserSerializationCacheWorker`'s `enqueue` method.
 
 ### Hightlights of relevant code
 ```ruby
