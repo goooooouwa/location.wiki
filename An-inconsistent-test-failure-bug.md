@@ -139,7 +139,7 @@ def jobs
   @jobs ||= Resque.peek @queue, 0, queue_size
 end
 ```
-The `@jobs` class instance variable is set to real task queue `user_serialization_caches` by `OrganizationStatusSpec`. This bypasses the `Resque.peek @queue, 0, queue_size` statement in subsequential calls to `jobs` method and always return the real UserSerializationCacheWorker task queues instead of empty array. And the real queue happens to have tasks with same object id as `CacheRefreshWorkerSpec`( this is because there exists a real user with id 42). This causes `already_enqueued? *args` returning `true` which in turns causes `Resque.enqueue(self, *args)` in `UserSerializationCacheWorker` not running which causes the test failure.
+The `@jobs` class instance variable is set to real task queue `user_serialization_caches` by `OrganizationStatusSpec`. This bypasses the `Resque.peek @queue, 0, queue_size` statement in subsequential calls to `jobs` method and always return the `user_serialization_caches` queue instead of empty array. And the real queue happens to have tasks with same object id as `CacheRefreshWorkerSpec`( this is because there exists a real user with id 42). This causes `already_enqueued? *args` returning `true` which in turns causes `Resque.enqueue(self, *args)` in `UserSerializationCacheWorker` not running which causes the test failure.
 
 ### Failure reproduction
 Steps:
