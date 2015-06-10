@@ -76,10 +76,10 @@ module BaseWorker
 ### Starting point
 Basically the failure message says we didn't see `Resque`'s `enqueue` method got called with parameter `(UserSerializationCacheWorker, 42)`, not even once. What we only saw is `Resque`'s `enqueue` method got called with parameter `(EventSerializationCacheWorker, 42)`.
 
-So why didn't `Resque`'s `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`? My guess is it might because `already_enqueued? *args` returns `true` in `UserSerializationCacheWorker`. Let's dig in.
+So why didn't `enqueue` method get called with parameter `(UserSerializationCacheWorker, 42)`? My guess is it might because `already_enqueued? *args` returns `true` in `UserSerializationCacheWorker`. Let's dig in.
 
 ### Key breaking point
-After watching the `already_enqueued? *args` while running full tests many times, it did surprisingly return `true` once in a while. But how? We have already `allow(Resque).to receive(:peek).and_return []`, so `jobs` should always return `[]` and `already_enqueued? *args` should always be `false`.
+After watching the `already_enqueued? *args` while running full tests many times, it did surprisingly return `true` once in a while. But how? We have already set `allow(Resque).to receive(:peek).and_return []`, so `jobs` should always return `[]` and `already_enqueued? *args` should always be `false`.
 
 Then I noticed the weird spot. Inside `jobs` method, the `@jobs` [class instance variable](http://thoughts.codegram.com/understanding-class-instance-variables-in-ruby/) is an array of Resque tasks but `Resque.peek @queue, 0, queue_size` returns `[]`. `@jobs` is set somewhere else. Where else in tests does touch `UserSerializationCacheWorker`?
 
