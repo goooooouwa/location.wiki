@@ -40,6 +40,15 @@ class CacheRefreshWorker
       enqueue_workers_with_ids UserSerializationCacheWorker, User.all.map(&:id)
     end
 
+    private
+
+    def enqueue_workers_with_ids worker, ids
+      ids.each { |id| worker.enqueue id }
+    end
+
+# file: user_serialization_cache_worker.rb
+class UserSerializationCacheWorker
+  include BaseWorker
 
 # file: base_worker.rb
 module BaseWorker
